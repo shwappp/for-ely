@@ -386,11 +386,11 @@
 <body class="selection:bg-rose-500 selection:text-white">
 
     <!-- Replace these paths with your music files. Each transition crossfades. -->
-    <audio id="music-ambient" src="music/ambient.mp3" data-start="5" preload="auto" loop></audio>
-    <audio id="music-gift" src="music/gift-opening.mp3" data-start="0" preload="auto"></audio>
-    <audio id="music-fireworks" src="music/fireworks.mp3" data-start="0" preload="auto"></audio>
-    <audio id="music-big-bang" src="music/big-bang.mp3" data-start="0" preload="auto"></audio>
-    <audio id="music-universe" src="music/universe.mp3" data-start="0" preload="auto" loop></audio>
+    <audio id="music-ambient" src="music/ambient.mp3" data-start="5" preload="none" loop></audio>
+    <audio id="music-gift" src="music/gift-opening.mp3" data-start="0" preload="none"></audio>
+    <audio id="music-fireworks" src="music/fireworks.mp3" data-start="0" preload="none"></audio>
+    <audio id="music-big-bang" src="music/big-bang.mp3" data-start="0" preload="none"></audio>
+    <audio id="music-universe" src="music/universe.mp3" data-start="0" preload="none" loop></audio>
 
     <!-- 2D Canvas: Falling Snow & Opening Fireworks -->
     <canvas id="fx-canvas"></canvas>
@@ -664,7 +664,20 @@
             currentMusic = nextTrack;
 
             const startAt = Number(nextTrack.dataset.start);
-            nextTrack.currentTime = Number.isFinite(startAt) && startAt >= 0 ? startAt : 0;
+            const seekToStart = () => {
+                const startTime = Number.isFinite(startAt) && startAt >= 0 ? startAt : 0;
+                if (Math.abs(nextTrack.currentTime - startTime) < 0.05) return;
+                try {
+                    nextTrack.currentTime = startTime;
+                } catch (error) {
+                    console.warn(`Could not seek the ${trackName} music track:`, error);
+                }
+            };
+            if (nextTrack.readyState >= HTMLMediaElement.HAVE_METADATA) {
+                seekToStart();
+            } else if (startAt > 0) {
+                nextTrack.addEventListener('loadedmetadata', seekToStart, { once: true });
+            }
             nextTrack.play().catch(error => {
                 console.warn(`Could not play the ${trackName} music track:`, error);
                 if (currentMusic === nextTrack) currentMusic = null;
@@ -1227,12 +1240,22 @@
         document.getElementById('next-slide').addEventListener('click', () => goSlide(slideIdx + 1));
 
         // Boot everything cleanly on load
-        window.onload = function() {
-            buildCarousel();
+        document.addEventListener('DOMContentLoaded', () => {
+         buildCarousel();
+        animate2D();
+
+        if (typeof THREE !== 'undefined') {
+        try {
             initGalaxy();
-            animate2D();
-            startAmbientMusic();
-        };
+        } catch (err) {
+            console.error('Galaxy failed to initialize:', err);
+        }
+        } else {
+        console.error('Three.js CDN failed to load.');
+        }
+        startAmbientMusic();
+    });
+
     </script>
 </body>
 </html>
