@@ -10,6 +10,8 @@
 
     <!-- Three.js (r128) for the 3D Heart Galaxy & Big Bang -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -474,6 +476,10 @@
                         class="px-4 py-2 rounded-full bg-[#FF2A54]/25 hover:bg-[#FF2A54]/45 border border-[#FFD700]/50 text-[#FFF0F5] text-xs font-medium tracking-wider uppercase transition backdrop-blur-md shadow-[0_0_16px_rgba(255,42,84,0.35)]">
                     💌 Open Main Letter
                 </button>
+                <button id="add-memory-btn" type="button"
+                        class="px-3.5 py-2 rounded-full bg-[#FFD700]/20 hover:bg-[#FFD700]/35 border border-[#FFD700]/60 text-[#FFF0F5] text-xs font-medium tracking-wider uppercase transition backdrop-blur-md">
+                    + Add Memory
+                </button>
                 <button id="replay-btn" type="button" title="Replay Gift & Big Bang"
                         class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-[#FF85A1]/40 text-[#FFD700] flex items-center justify-center transition backdrop-blur-md">
                     ↺
@@ -567,7 +573,43 @@
             </div>
         </div>
     </div>
+        <!-- ADD NEW MEMORY MODAL -->
+    <div id="add-memory-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Add a New Memory">
+        <div class="glass-card w-full max-w-md rounded-3xl p-6 text-left relative">
+            <button id="add-memory-close" type="button" aria-label="Close"
+                    class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-[#FF2A54]/50 text-white flex items-center justify-center">✕</button>
+            <h3 class="font-serif-elegant font-bold text-2xl text-[#FFD700] mb-1">Add a New Memory</h3>
+            <p class="text-xs text-[#F7E7CE]/70 mb-4">It will float forever inside our universe ♥</p>
 
+            <form id="add-memory-form" class="space-y-3">
+                <div>
+                    <label class="block text-xs text-[#FF85A1] mb-1">Floating Label (short)</label>
+                    <input id="mem-label" type="text" required maxlength="28" placeholder="e.g., Our Beach Day"
+                           class="w-full px-3 py-2 rounded-xl bg-black/50 border border-[#FF85A1]/40 text-sm text-white focus:outline-none focus:border-[#FFD700]">
+                </div>
+                <div>
+                    <label class="block text-xs text-[#FF85A1] mb-1">Card Title</label>
+                    <input id="mem-title" type="text" required maxlength="60" placeholder="e.g., Sunset at the Beach 🌅"
+                           class="w-full px-3 py-2 rounded-xl bg-black/50 border border-[#FF85A1]/40 text-sm text-white focus:outline-none focus:border-[#FFD700]">
+                </div>
+                <div>
+                    <label class="block text-xs text-[#FF85A1] mb-1">Message</label>
+                    <textarea id="mem-message" rows="3" required placeholder="Write a sweet note..."
+                              class="w-full px-3 py-2 rounded-xl bg-black/50 border border-[#FF85A1]/40 text-sm text-white focus:outline-none focus:border-[#FFD700]"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs text-[#FF85A1] mb-1">Photo</label>
+                    <input id="mem-photo" type="file" accept="image/*" required
+                           class="w-full text-xs text-[#F7E7CE] file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-[#FF2A54]/30 file:text-white hover:file:bg-[#FF2A54]/50">
+                </div>
+                <p id="mem-status" class="text-xs text-[#FFD700] hidden"></p>
+                <button id="mem-submit-btn" type="submit"
+                        class="w-full py-2.5 rounded-full bg-[#FF2A54]/70 hover:bg-[#FF2A54] border border-[#FFD700]/60 text-white text-xs font-semibold uppercase tracking-[0.2em] transition">
+                    Save to Universe ♥
+                </button>
+            </form>
+        </div>
+    </div>
     <script>
         /* =====================================================================
            CUSTOMIZE ALL ORBITING MESSAGES & PHOTOS RIGHT HERE!
@@ -1243,8 +1285,9 @@
         function closeModals() {
             messageModal.classList.remove('open');
             letterModal.classList.remove('open');
+            addMemoryModal.classList.remove('open');
         }
-
+        
         modalCloseBtn.addEventListener('click', closeModals);
         messageModal.addEventListener('click', (e) => {
             if (e.target === messageModal) closeModals();
@@ -1290,23 +1333,143 @@
         document.getElementById('prev-slide').addEventListener('click', () => goSlide(slideIdx - 1));
         document.getElementById('next-slide').addEventListener('click', () => goSlide(slideIdx + 1));
 
+        /* =====================================================================
+           SUPABASE: LOAD & SAVE SHARED MEMORIES
+        ===================================================================== */
+        const SUPABASE_URL = 'https://ddqswwtsuaedaiodihrf.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_w3Ic2jG2WT0HkL-x7c_I5A_qo4mJBvp';
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+        const addMemoryBtn = document.getElementById('add-memory-btn');
+        const addMemoryModal = document.getElementById('add-memory-modal');
+        const addMemoryClose = document.getElementById('add-memory-close');
+        const addMemoryForm = document.getElementById('add-memory-form');
+        const memStatus = document.getElementById('mem-status');
+        const memSubmitBtn = document.getElementById('mem-submit-btn');
+
+        addMemoryBtn.addEventListener('click', () => addMemoryModal.classList.add('open'));
+        addMemoryClose.addEventListener('click', () => addMemoryModal.classList.remove('open'));
+        addMemoryModal.addEventListener('click', (e) => {
+            if (e.target === addMemoryModal) addMemoryModal.classList.remove('open');
+        });
+
+        function addOrbitNodeToGalaxy(msg, idx, total) {
+            const angle = (idx / total) * Math.PI * 2;
+            const radius = 6.5 + (idx % 3) * 3.2;
+            const yOffset = ((idx % 2 === 0 ? 1 : -1) * (1.2 + (idx % 3) * 0.7));
+
+            const el = document.createElement('button');
+            el.type = 'button';
+            el.className = 'orbit-label';
+            el.textContent = `${msg.label} ♥`;
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openMessageCard(msg);
+            });
+            labelsLayer.appendChild(el);
+
+            orbitNodes.push({
+                el,
+                msg,
+                basePos: new THREE.Vector3(Math.cos(angle) * radius, yOffset, Math.sin(angle) * radius),
+                speed: 0.08 + (idx % 3) * 0.02,
+                angle,
+                radius,
+                yOffset
+            });
+        }
+
+        async function loadSavedMemories() {
+            try {
+                const { data, error } = await db
+                    .from('memories')
+                    .select('*')
+                    .order('created_at', { ascending: true });
+
+                if (error || !data || !data.length) return;
+
+                data.forEach((row) => {
+                    const newMsg = {
+                        id: `db-${row.id}`,
+                        label: row.label,
+                        title: row.title,
+                        message: row.message,
+                        imageUrl: row.image_url
+                    };
+                    MESSAGES.push(newMsg);
+                    addOrbitNodeToGalaxy(newMsg, MESSAGES.length - 1, MESSAGES.length);
+                });
+            } catch (err) {
+                console.warn('Could not load Supabase memories:', err);
+            }
+        }
+
+        addMemoryForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const label = document.getElementById('mem-label').value.trim();
+            const title = document.getElementById('mem-title').value.trim();
+            const message = document.getElementById('mem-message').value.trim();
+            const file = document.getElementById('mem-photo').files[0];
+            if (!file) return;
+
+            memSubmitBtn.disabled = true;
+            memStatus.classList.remove('hidden');
+            memStatus.textContent = 'Uploading photo to the stars...';
+
+            try {
+                const ext = file.name.split('.').pop();
+                const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+
+                const { error: uploadError } = await db.storage
+                    .from('memories')
+                    .upload(fileName, file);
+                if (uploadError) throw uploadError;
+
+                const { data: urlData } = db.storage.from('memories').getPublicUrl(fileName);
+                const imageUrl = urlData.publicUrl;
+
+                const { data: inserted, error: insertError } = await db
+                    .from('memories')
+                    .insert({ label, title, message, image_url: imageUrl })
+                    .select()
+                    .single();
+                if (insertError) throw insertError;
+
+                const newMsg = { id: `db-${inserted.id}`, label, title, message, imageUrl };
+                MESSAGES.push(newMsg);
+                addOrbitNodeToGalaxy(newMsg, MESSAGES.length - 1, MESSAGES.length);
+
+                memStatus.textContent = 'Saved! Look for it orbiting the galaxy ♥';
+                addMemoryForm.reset();
+                setTimeout(() => {
+                    addMemoryModal.classList.remove('open');
+                    memStatus.classList.add('hidden');
+                }, 1200);
+            } catch (err) {
+                console.error(err);
+                memStatus.textContent = `Error: ${err.message || 'Could not save memory.'}`;
+            } finally {
+                memSubmitBtn.disabled = false;
+            }
+        });
+
         // Boot everything cleanly on load
         document.addEventListener('DOMContentLoaded', () => {
-         buildCarousel();
-        animate2D();
+            buildCarousel();
+            animate2D();
+            startAmbientMusic();
 
-        if (typeof THREE !== 'undefined') {
-        try {
-            initGalaxy();
-        } catch (err) {
-            console.error('Galaxy failed to initialize:', err);
-        }
-        } else {
-        console.error('Three.js CDN failed to load.');
-        }
-        startAmbientMusic();
-    });
-
+            if (typeof THREE !== 'undefined') {
+                try {
+                    initGalaxy();
+                    loadSavedMemories();
+                } catch (err) {
+                    console.error('Galaxy failed to initialize:', err);
+                }
+            } else {
+                console.error('Three.js CDN failed to load.');
+            }
+        });
     </script>
 </body>
 </html>
